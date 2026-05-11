@@ -1,0 +1,167 @@
+#########################################################
+# Use Existing VPC
+#########################################################
+# Replace the filter value below with your actual VPC ID or tag.
+
+ data "aws_vpc" "main" {
+  # Option 1: use VPC ID
+   id = "vpc-005d7f2254665a36a"
+
+  # Option 2 (alternative): use tag filter 
+  # filter { 
+  #   name   = "tag:Name"
+  #   values = ["my-existing-vpc"]
+  # }
+}
+
+#########################################################
+# EICE Security Group
+#########################################################
+
+resource "aws_security_group" "eice_sg" {
+  name        = "eice-sg"
+  description = "Security group for EICE or bastion access"
+  vpc_id      = data.aws_vpc.main.id 
+
+  ingress {
+    description = "Allow SSH access from your public IP"
+    from_port   = 22
+    to_port     = 22
+    protocol    = "tcp"
+    cidr_blocks = ["73.207.82.19/32"] # Replace this
+  }
+
+  egress {
+    description = "Allow all outbound traffic"
+    from_port   = 0
+    to_port     = 0
+    protocol    = "-1"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  tags = {
+    Name = "eice-sg"
+  }
+}
+
+#########################################################
+# ALB Security Group
+#########################################################
+
+resource "aws_security_group" "alb_sg" {
+  name        = "alb-sg"
+  description = "Security group for Application Load Balancer"
+  vpc_id      = data.aws_vpc.main.id
+
+  ingress {
+    description = "Allow HTTP traffic"
+    from_port   = 80
+    to_port     = 80
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  ingress {
+    description = "Allow HTTPS traffic"
+    from_port   = 443
+    to_port     = 443
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  egress {
+    description = "Allow all outbound traffic"
+    from_port   = 0
+    to_port     = 0
+    protocol    = "-1"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  tags = {
+    Name = "alb-sg"
+  }
+}
+
+#########################################################
+# Application Server Security Group
+#########################################################
+
+resource "aws_security_group" "app_sg" {
+  name        = "app-sg"
+  description = "Security group for Application Servers"
+  vpc_id      = data.aws_vpc.main.id
+
+  ingress {
+    description     = "Allow app traffic from ALB"
+    from_port       = 8080
+    to_port         = 8080
+    protocol        = "tcp"
+    security_groups = [aws_security_group.alb_sg.id]
+  }
+
+  ingress {
+    description     = "Allow SSH from EICE"
+    from_port       = 22
+    to_port         = 22
+    protocol        = "tcp"
+    security_groups = [aws_security_group.eice_sg.id]
+  }
+
+  egress {
+    description = "Allow all outbound traffic"
+    from_port   = 0
+    to_port     = 0
+    protocol    = "-1"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  tags = {
+    Name = "app-sg"
+  }
+}
+
+#########################################################
+# Web Server Security Group
+#########################################################
+
+resource "aws_security_group" "web_sg" {
+  name        = "web-sg"
+  description = "Security group for Web Servers"
+  vpc_id      = data.aws_vpc.main.id
+
+  ingress {
+    description     = "Allow 80 traffic from ALB"  
+    from_port       = 80
+    to_port         = 80
+    protocol        = "tcp"
+    security_groups = [aws_security_group.alb_sg.id]
+  }
+
+  ingress {
+    description     = "Allow 443 traffic from ALB"
+    from_port       = 443
+    to_port         = 443
+    protocol        = "tcp"
+    security_groups = [aws_security_group.alb_sg.id]
+  }
+
+  ingress {
+    description     = "Allow SSH from EICE"
+    from_port       = 22
+    to_port         = 22
+    protocol        = "tcp"
+    security_groups = [aws_security_group.eice_sg.id]
+  }
+
+  egress {
+    description = "Allow all outbound traffic"
+    from_port   = 0
+    to_port     = 0
+    protocol    = "-1"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  tags = {
+    Name = "web-sg"
+  }
+}
