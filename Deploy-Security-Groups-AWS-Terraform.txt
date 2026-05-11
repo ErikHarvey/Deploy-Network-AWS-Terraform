@@ -5,7 +5,7 @@
 
  data "aws_vpc" "main" {
   # Option 1: use VPC ID
-   id = "vpc-005d7f2254665a36a"
+   id = "vpc-xxxxxxx"
 
   # Option 2 (alternative): use tag filter 
   # filter { 
@@ -28,7 +28,7 @@ resource "aws_security_group" "eice_sg" {
     from_port   = 22
     to_port     = 22
     protocol    = "tcp"
-    cidr_blocks = ["73.207.82.19/32"] # Replace this
+    cidr_blocks = ["x.x.x.x/32"] # Replace this
   }
 
   egress {
